@@ -132,7 +132,19 @@ el('liveForm').onsubmit = async ev => {
 
     liveMessage(message, 'user');
     el('liveInput').value = '';
-const command = message.match(/^add (task|grocery):\s*(.+)$/i);
+let command = message.match(/^add (task|grocery):\s*(.+)$/i);
+
+if (!command) {
+  const grocery = message.match(/^(?:please\s+)?(?:add|put)\s+(.+?)\s+(?:to|on)\s+(?:my\s+)?(?:grocery|shopping)\s+list[.!]?$/i);
+
+  const task = message.match(/^(?:please\s+)?(?:remind me to|add a task to|i need to)\s+(.+)$/i);
+
+  if (grocery) {
+    command = [null, 'grocery', grocery[1]];
+  } else if (task) {
+    command = [null, 'task', task[1]];
+  }
+}
 
 if (command) {
   await saveAIItem(command[1].toLowerCase(), command[2]);
