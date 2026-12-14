@@ -132,7 +132,12 @@ el('liveForm').onsubmit = async ev => {
 
     liveMessage(message, 'user');
     el('liveInput').value = '';
+const command = message.match(/^add (task|grocery):\s*(.+)$/i);
 
+if (command) {
+  await saveAIItem(command[1].toLowerCase(), command[2]);
+  return;
+}
     const response = await fetch(
       'https://tandemday-ai.wetenkillz.workers.dev/',
       {
@@ -173,4 +178,49 @@ el('liveForm').onsubmit = async ev => {
     }
   }
 };
-</script></body></html>
+async function saveAIItem(type, value) {
+  const account = liveAccount;
+  const version = liveVersion;
+
+  if (!account || !value.trim()) return;
+
+  const isTask = type === 'task';
+  const table = isTask ? 'tasks' : 'grocery_items';
+  const field = isTask ? 'title' : 'item_name';
+
+  value = value.trim();
+
+  if (value.length > 300) {
+    liveMessage('Item is too long.', 'bot');
+    return;
+  }
+
+  if (!window.confirm('Add to your cloud list: ' + value + '?')) {
+    liveMessage('Cancelled. Nothing was saved.', 'bot');
+    return;
+  }
+
+  try {
+    const {data, error: authError} = await db.auth.getSession();
+
+    if (authError || !data.session ||
+        data.session.user.id !== account ||
+        version !== liveVersion) return;
+
+    const {error} = await db.from(table).insert({
+      user_id: account,
+      [field]: value
+    });
+
+    if (version !== liveVersion) return;
+    if (error) throw error;
+
+    liveMessage('Saved to your cloud list: ' + value, 'bot');
+    await refresh();
+
+  } catch (err) {
+    if (version === liveVersion) {
+      liveMessage('Unable to save item.', 'bot');
+    }
+  }
+}</script></body></html>
