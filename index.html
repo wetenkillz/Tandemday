@@ -75,7 +75,11 @@ for(const [form,input,table,field] of [['ctform','ctinput','tasks','title'],['cg
 el('authform').onsubmit=async ev=>{ev.preventDefault();if(busy)return;busy=true;try{const email=el('email').value.trim(),password=el('password').value;const signup=ev.submitter?.value==='signup';if(signup && !el('agreeTerms').checked){
   status('Please confirm your age and agree to the Terms of Service and Privacy Policy.');
   return;
-}const {data,error}=signup?await db.auth.signUp({email,password,options:{emailRedirectTo:location.origin+location.pathname}}):await db.auth.signInWithPassword({email,password});if(error)throw error;el('password').value='';if(data.session)session(data.session);else status('Check your email for the confirmation link, then sign in.');}catch(err){status(err.message);}finally{busy=false;}};
+}const {data,error}=signup?await db.auth.signUp({email,password,options:{emailRedirectTo:location.origin+location.pathname,data:{
+  age_confirmed:true,
+  terms_version:'2026-12-15',
+  privacy_version:'2026-12-15'
+}}}):await db.auth.signInWithPassword({email,password});if(error)throw error;el('password').value='';if(data.session)session(data.session);else status('Check your email for the confirmation link, then sign in.');}catch(err){status(err.message);}finally{busy=false;}};
 el('logout').onclick=async()=>{const {error}=await db.auth.signOut();if(error)status(error.message);else session(null);};el('reloadcloud').onclick=refresh;
 db.auth.onAuthStateChange((event,s)=>session(s));const {data,error}=await db.auth.getSession();if(error)status(error.message);else session(data.session);
 
