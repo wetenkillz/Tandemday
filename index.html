@@ -72,14 +72,26 @@ async function refresh(){if(!user)return;const id=user.id, e=epoch;try{const res
 function draw(table,rows){const task=table==='tasks', box=el(task?'ctlist':'cglist');box.replaceChildren();for(const r of rows){const row=document.createElement('div');row.className='task';const cb=document.createElement('input');cb.type='checkbox';const field=task?'is_completed':'is_checked';cb.checked=r[field];cb.setAttribute('aria-label','Mark complete');cb.onchange=()=>change(table,r.id,{[field]:cb.checked});const text=document.createElement('span');text.className='taskname';text.textContent=task?r.title:r.item_name;const del=document.createElement('button');del.className='delete';del.textContent='×';del.setAttribute('aria-label','Delete item');del.onclick=()=>change(table,r.id,null);row.append(cb,text,del);box.append(row);}}
 async function change(table,id,values){if(!user||busy){await refresh();return;}busy=true;const e=epoch;try{let q=values===null?db.from(table).delete():db.from(table).update(values);const {error}=await q.eq('id',id).eq('user_id',user.id);if(error)throw error;if(e===epoch)await refresh();}catch(err){if(e===epoch){await refresh();status('Change failed: '+err.message);}}finally{busy=false;}}
 for(const [form,input,table,field] of [['ctform','ctinput','tasks','title'],['cgform','cginput','grocery_items','item_name']])el(form).onsubmit=async ev=>{ev.preventDefault();if(!user||busy)return;const value=el(input).value.trim();if(!value)return;busy=true;const e=epoch;try{const {error}=await db.from(table).insert({user_id:user.id,[field]:value});if(error)throw error;if(e===epoch){el(input).value='';await refresh();}}catch(err){if(e===epoch)status('Save failed: '+err.message);}finally{busy=false;}};
-el('authform').onsubmit=async ev=>{ev.preventDefault();if(busy)return;busy=true;try{const email=el('email').value.trim(),password=el('password').value;const signup=ev.submitter?.value==='signup';if(signup && !el('agreeTerms').checked){
+el('authform').onsubmit=async ev=>{ev.preventDefault();if(busy)return;busy=true;try{const email=el('email').value.trim(),password=el('password').value;const signup=ev.submitter?.value==='signup';if( !el('agreeTerms').checked){
   status('Please confirm your age and agree to the Terms of Service and Privacy Policy.');
   return;
 }const {data,error}=signup?await db.auth.signUp({email,password,options:{emailRedirectTo:location.origin+location.pathname,data:{
   age_confirmed:true,
   terms_version:'2026-12-15',
   privacy_version:'2026-12-15'
-}}}):await db.auth.signInWithPassword({email,password});if(error)throw error;el('password').value='';if(data.session)session(data.session);else status('Check your email for the confirmation link, then sign in.');}catch(err){status(err.message);}finally{busy=false;}};
+}}}):await db.auth.signInWithPassword({email,password});if(error)throw error;el('password').value='';if(data.session){
+  const {error: termsError} = await db.rpc(
+    'accept_current_terms',
+    {
+      p_age_confirmed: true,
+      p_terms_version: '2026-12-15',
+      p_privacy_version: '2026-12-15'
+    }
+  );
+  if(termsError) throw termsError;
+  session(data.session);
+  await refresh();
+}else status('Check your email for the confirmation link, then sign in.');}catch(err){status(err.message);}finally{busy=false;}};
 el('logout').onclick=async()=>{const {error}=await db.auth.signOut();if(error)status(error.message);else session(null);};el('reloadcloud').onclick=refresh;
 db.auth.onAuthStateChange((event,s)=>session(s));const {data,error}=await db.auth.getSession();if(error)status(error.message);else session(data.session);
 
