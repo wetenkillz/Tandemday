@@ -15,7 +15,7 @@ I am at least 18 years old and agree to the
 <a href="terms.html" target="_blank" rel="noopener">Terms of Service</a>
 and acknowledge the
 <a href="privacy.html" target="_blank" rel="noopener">Privacy Policy</a>.
-</label><div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:8px"><button class="primary" type="submit" value="login">Sign in</button><button class="primary" type="submit" value="signup">Create account</button></div></form><div id="cloudpanel" hidden><button id="logout" class="primary">Sign out</button> <button id="reloadcloud" class="primary">Refresh lists</button><h3>Cloud tasks</h3><form id="ctform"><input class="field" id="ctinput" maxlength="300" required placeholder="New task" aria-label="New cloud task"><button class="primary">Add</button></form><div id="ctlist"></div><h3>Cloud groceries</h3><form id="cgform"><input class="field" id="cginput" maxlength="300" required placeholder="New grocery item" aria-label="New cloud grocery item"><button class="primary">Add</button></form><div id="cglist"></div></div></section><nav class="tabs"><button class="tab active" data-tab="today">Today</button><button class="tab" data-tab="meals">Meals & groceries</button><button class="tab" data-tab="assistant">AI day helper</button></nav>
+</label><div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:8px"><button class="primary" type="submit" value="login">Sign in</button><button class="primary" type="submit" value="signup">Create account</button><button class="primary" type="button" id="forgotPassword">Forgot password?</button></div></form><div id="cloudpanel" hidden><button id="logout" class="primary">Sign out</button> <button id="reloadcloud" class="primary">Refresh lists</button><h3>Cloud tasks</h3><form id="ctform"><input class="field" id="ctinput" maxlength="300" required placeholder="New task" aria-label="New cloud task"><button class="primary">Add</button></form><div id="ctlist"></div><h3>Cloud groceries</h3><form id="cgform"><input class="field" id="cginput" maxlength="300" required placeholder="New grocery item" aria-label="New cloud grocery item"><button class="primary">Add</button></form><div id="cglist"></div></div></section><nav class="tabs"><button class="tab active" data-tab="today">Today</button><button class="tab" data-tab="meals">Meals & groceries</button><button class="tab" data-tab="assistant">AI day helper</button></nav>
 <div id="today" class="layout">
 <section class="card"><h2>Your tasks</h2><p class="sub">One step at a time. Add what you need to get done.</p><form id="taskform" class="taskform"><input id="taskinput" class="field" placeholder="What do you need to do?" maxlength="100" required><select id="priority" class="field" style="max-width:130px;flex:0 0 130px"><option>Normal</option><option>Important</option><option>Later</option></select><button class="primary">Add task</button></form><div id="tasklist" class="tasklist"></div><div class="stats"><div class="stat"><b id="total">0</b><span>Tasks planned</span></div><div class="stat"><b id="done">0</b><span>Completed</span></div><div class="stat"><b id="percent">0%</b><span>Progress</span></div></div></section>
 <aside class="card"><h2>A little direction</h2><p class="sub">A simple focus for today.</p><div class="ai"><div class="aihead"><span class="spark">✦</span> Today's nudge</div><div id="nudge">Choose one important task and give it your first 20 minutes.</div></div><div style="margin-top:18px"><h2>Quick note</h2><p class="sub">Save a thought for later.</p><textarea id="note" class="field" style="width:100%;min-height:105px" placeholder="Anything you want to remember..."></textarea><div class="notice">Your tasks and note are saved in this browser on this device.</div></div></aside></div>
@@ -272,4 +272,24 @@ async function saveAIItem(type, value) {
       liveMessage('Unable to save item.', 'bot');
     }
   }
-}</script></body></html>
+}
+  document.getElementById('forgotPassword').addEventListener('click', async () => {
+  const email = document.getElementById('email').value.trim();
+
+  if (!email) {
+    alert('Please enter your email address first.');
+    return;
+  }
+
+  try {
+    const { error } = await db.auth.resetPasswordForEmail(email, {
+      redirectTo: 'https://wetenkillz.github.io/Tandemday/reset-password.html'
+    });
+
+    if (error) throw error;
+
+    alert('If your account exists, check your email for a password reset link.');
+  } catch (error) {
+    alert('Unable to send reset email. Please try again later.');
+  }
+});</script></body></html>
