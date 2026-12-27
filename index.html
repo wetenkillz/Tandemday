@@ -69,26 +69,56 @@ const db=createClient('https://shphsqpjodijmhqrrnso.supabase.co','sb_publishable
 let user=null, epoch=0, busy=false;
 const status=m=>el('cloudstatus').textContent=m;
 
-// Cloudflare Turnstile public site key. The secret belongs only in Supabase.
+// Cloudflare Turnstile: the site key is public; Supabase validates tokens server-side.
 const TURNSTILE_SITE_KEY='0x4AAAAAAHD4D-FFTSpdWQiP';
 let widgetId=null, captchaToken='', captchaLoading=null, captchaStarting=false;
+let captchaUnavailable=false, captchaTimeout=null, captchaGeneration=0;
 function captchaStatus(message,retry=false){
   el('captchaStatus').textContent=message;
   el('captchaRetry').hidden=!retry;
 }
+function stopCaptchaTimeout(){
+  clearTimeout(captchaTimeout);
+  captchaTimeout=null;
+}
+function captchaFailure(message){
+  stopCaptchaTimeout();
+  captchaToken='';
+  captchaUnavailable=true;
+  captchaStatus(message+' Retry verification, or continue while CAPTCHA is not yet enforced.',true);
+}
+function watchCaptcha(){
+  stopCaptchaTimeout();
+  captchaTimeout=setTimeout(()=>{
+    if(!user&&!captchaToken)captchaFailure('Security verification timed out.');
+  },25000);
+}
 function loadTurnstile(){
-  if(window.turnstile?.render)return Promise.resolve();
+  if(typeof window.turnstile?.render==='function')return Promise.resolve();
   if(captchaLoading)return captchaLoading;
   captchaLoading=new Promise((resolve,reject)=>{
     const script=document.createElement('script');
-    script.src='https://challenges.cloudflare.com/turnstile/v0/api.js?render=explicit';
+    let finished=false;
+    let timer;
+    function finish(error){
+      if(finished)return;
+      finished=true;
+      clearTimeout(timer);
+      if(error){script.remove();reject(error);}
+      else resolve();
+    }
+    // The API invokes this named callback when it is ready to render.
+    window.tandemTurnstileLoaded=()=>{
+      if(typeof window.turnstile?.render==='function')finish();
+      else finish(new Error('Cloudflare API did not initialize.'));
+    };
+    script.src='https://challenges.cloudflare.com/turnstile/v0/api.js?render=explicit&onload=tandemTurnstileLoaded';
     script.async=true;
     script.onload=()=>{
-      if(window.turnstile?.ready)window.turnstile.ready(resolve);
-      else if(window.turnstile?.render)resolve();
-      else reject(new Error('Verification unavailable.'));
+      if(typeof window.turnstile?.render==='function')finish();
     };
-    script.onerror=()=>{script.remove();reject(new Error('Verification unavailable.'));};
+    script.onerror=()=>finish(new Error('Cloudflare could not be reached.'));
+    timer=setTimeout(()=>finish(new Error('Cloudflare did not respond within 15 seconds.')),15000);
     document.head.append(script);
   }).catch(error=>{captchaLoading=null;throw error;});
   return captchaLoading;
@@ -96,35 +126,66 @@ function loadTurnstile(){
 async function startCaptcha(){
   if(user||captchaStarting||widgetId!==null)return;
   captchaStarting=true;
+  captchaUnavailable=false;
   captchaStatus('Loading security verification…');
   try{
     await loadTurnstile();
     if(user||widgetId!==null)return;
     captchaToken='';
+    const generation=++captchaGeneration;
+    captchaStatus('Waiting for security verification…');
+    watchCaptcha();
     widgetId=window.turnstile.render('#captchaWidget',{
       sitekey:TURNSTILE_SITE_KEY,
       size:'flexible',
       theme:'auto',
-      callback:token=>{captchaToken=token;captchaStatus('Security verification complete.');},
-      'expired-callback':()=>{captchaToken='';captchaStatus('Verification expired. Please verify again.',true);},
-      'timeout-callback':()=>{captchaToken='';captchaStatus('Verification timed out. Please retry.',true);},
-      'error-callback':()=>{captchaToken='';captchaStatus('Verification failed. Please retry.',true);}
+      callback:token=>{
+        if(generation!==captchaGeneration||user)return;
+        stopCaptchaTimeout();
+        captchaToken=token;
+        captchaUnavailable=false;
+        captchaStatus('Security verification complete.');
+      },
+      'expired-callback':()=>{
+        if(generation!==captchaGeneration||user)return;
+        captchaToken='';captchaUnavailable=false;
+        captchaStatus('Verification expired. Please verify again.',true);watchCaptcha();
+      },
+      'timeout-callback':()=>{
+        if(generation===captchaGeneration&&!user)captchaFailure('Verification timed out.');
+      },
+      'error-callback':code=>{
+        if(generation===captchaGeneration&&!user)captchaFailure('Verification could not complete (code '+String(code)+').');
+      }
     });
-  }catch(error){captchaToken='';captchaStatus('Could not load verification. Check your connection and retry.',true);}
+  }catch(error){if(!user)captchaFailure(error.message||'Could not load verification.');}
   finally{captchaStarting=false;}
 }
 function resetCaptcha(){
   captchaToken='';
+  captchaUnavailable=false;
+  stopCaptchaTimeout();
   if(user)return;
   if(widgetId!==null){
     captchaStatus('Verifying…');
+    watchCaptcha();
     try{window.turnstile.reset(widgetId);}
-    catch(error){captchaStatus('Could not reset verification. Refresh the page and try again.',true);}
+    catch(error){
+      ++captchaGeneration;
+      try{window.turnstile.remove(widgetId);}catch(ignored){}
+      widgetId=null;
+      el('captchaWidget').replaceChildren();
+      stopCaptchaTimeout();
+      void startCaptcha();
+    }
   }else void startCaptcha();
 }
 function syncCaptcha(){
   if(user){
     captchaToken='';
+    captchaUnavailable=false;
+    stopCaptchaTimeout();
+    ++captchaGeneration;
     if(widgetId!==null){
       try{window.turnstile.remove(widgetId);}catch(error){}
       widgetId=null;
@@ -133,11 +194,13 @@ function syncCaptcha(){
   }else void startCaptcha();
 }
 function requireCaptcha(){
-  if(!captchaToken||widgetId===null||window.turnstile?.isExpired(widgetId)){
-    captchaStatus('Please finish the security verification before continuing.',true);
-    throw new Error('Please complete security verification.');
-  }
-  return captchaToken;
+  const expired=widgetId!==null&&typeof window.turnstile?.isExpired==='function'&&window.turnstile.isExpired(widgetId);
+  if(captchaToken&&!expired&&widgetId!==null)return captchaToken;
+  // Staged rollout: if verification fails, allow the request to reach Supabase.
+  // Once CAPTCHA is enabled in Supabase, a missing or invalid token is rejected there.
+  if(captchaUnavailable)return undefined;
+  captchaStatus('Please finish security verification before continuing.',true);
+  throw new Error('Please complete security verification.');
 }
 el('captchaRetry').onclick=()=>{if(!busy)resetCaptcha();};
 
@@ -181,7 +244,7 @@ el('authform').onsubmit=async ev=>{
       session(data.session);
       await refresh();
     }else status('Check your email for the confirmation link, then sign in.');
-  }catch(err){status(err.message);}
+  }catch(err){status(/captcha|turnstile/i.test(err.message||'')?'Security verification is required. Please retry verification and sign in again.':err.message);}
   finally{busy=false;if(!user)resetCaptcha();}
 };
 el('logout').onclick=async()=>{const {error}=await db.auth.signOut();if(error)status(error.message);else session(null);};el('reloadcloud').onclick=refresh;
