@@ -72,7 +72,7 @@ const status=m=>el('cloudstatus').textContent=m;
 // Cloudflare Turnstile: the site key is public; Supabase validates tokens server-side.
 const TURNSTILE_SITE_KEY='0x4AAAAAAHD4D-FFTSpdWQiP';
 let widgetId=null, captchaToken='', captchaLoading=null, captchaStarting=false;
-let captchaUnavailable=false, captchaTimeout=null, captchaGeneration=0;
+let captchaTimeout=null, captchaGeneration=0;
 function captchaStatus(message,retry=false){
   el('captchaStatus').textContent=message;
   el('captchaRetry').hidden=!retry;
@@ -84,8 +84,7 @@ function stopCaptchaTimeout(){
 function captchaFailure(message){
   stopCaptchaTimeout();
   captchaToken='';
-  captchaUnavailable=true;
-  captchaStatus(message+' Retry verification, or continue while CAPTCHA is not yet enforced.',true);
+  captchaStatus(message+' Please retry verification.',true);
 }
 function watchCaptcha(){
   stopCaptchaTimeout();
@@ -126,7 +125,6 @@ function loadTurnstile(){
 async function startCaptcha(){
   if(user||captchaStarting||widgetId!==null)return;
   captchaStarting=true;
-  captchaUnavailable=false;
   captchaStatus('Loading security verification…');
   try{
     await loadTurnstile();
@@ -143,12 +141,11 @@ async function startCaptcha(){
         if(generation!==captchaGeneration||user)return;
         stopCaptchaTimeout();
         captchaToken=token;
-        captchaUnavailable=false;
         captchaStatus('Security verification complete.');
       },
       'expired-callback':()=>{
         if(generation!==captchaGeneration||user)return;
-        captchaToken='';captchaUnavailable=false;
+        captchaToken='';
         captchaStatus('Verification expired. Please verify again.',true);watchCaptcha();
       },
       'timeout-callback':()=>{
@@ -163,7 +160,6 @@ async function startCaptcha(){
 }
 function resetCaptcha(){
   captchaToken='';
-  captchaUnavailable=false;
   stopCaptchaTimeout();
   if(user)return;
   if(widgetId!==null){
@@ -183,7 +179,6 @@ function resetCaptcha(){
 function syncCaptcha(){
   if(user){
     captchaToken='';
-    captchaUnavailable=false;
     stopCaptchaTimeout();
     ++captchaGeneration;
     if(widgetId!==null){
@@ -196,9 +191,6 @@ function syncCaptcha(){
 function requireCaptcha(){
   const expired=widgetId!==null&&typeof window.turnstile?.isExpired==='function'&&window.turnstile.isExpired(widgetId);
   if(captchaToken&&!expired&&widgetId!==null)return captchaToken;
-  // Staged rollout: if verification fails, allow the request to reach Supabase.
-  // Once CAPTCHA is enabled in Supabase, a missing or invalid token is rejected there.
-  if(captchaUnavailable)return undefined;
   captchaStatus('Please finish security verification before continuing.',true);
   throw new Error('Please complete security verification.');
 }
@@ -226,7 +218,7 @@ el('authform').onsubmit=async ev=>{
   try{
     status(signup?'Creating account…':'Signing in…');
     const {data,error}=signup?await db.auth.signUp({
-      email,password,options:{captchaToken:token,emailRedirectTo:location.origin+location.pathname,data:{
+      email,password,options:{captchaToken:token,emailRedirectTo:new URL('./',location.href).href,data:{
         age_confirmed:true,
         terms_version:'2026-12-15',
         privacy_version:'2026-12-15'
@@ -444,7 +436,7 @@ async function saveAIItem(type, value) {
   captchaToken='';
   try {
     const { error } = await db.auth.resetPasswordForEmail(email, {
-      redirectTo: 'https://wetenkillz.github.io/Tandemday/reset-password.html',
+      redirectTo: new URL('reset-password.html',location.href).href,
       captchaToken:token
     });
 
