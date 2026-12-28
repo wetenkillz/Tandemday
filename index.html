@@ -396,7 +396,7 @@ el('authform').onsubmit=async ev=>{
       email,password,options:{captchaToken:token,emailRedirectTo:new URL('./',location.href).href,data:{
         age_confirmed:true,
         terms_version:'2026-12-15',
-        privacy_version:'2026-12-15'
+        privacy_version:'2026-12-28'
       }}
     }):await db.auth.signInWithPassword({email,password,options:{captchaToken:token}});
     if(error)throw error;
@@ -405,7 +405,7 @@ el('authform').onsubmit=async ev=>{
       const {error: termsError}=await db.rpc('accept_current_terms',{
         p_age_confirmed:true,
         p_terms_version:'2026-12-15',
-        p_privacy_version:'2026-12-15'
+        p_privacy_version:'2026-12-28'
       });
       if(termsError)throw termsError;
       session(data.session);
