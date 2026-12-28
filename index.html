@@ -434,7 +434,7 @@ liveAI.innerHTML = `
   </form>
   <p id="liveStatus" role="status"></p>
 `;
-el('assistant').querySelector('section').append(liveAI);
+el('assistant').querySelector('section').replaceChildren(liveAI);
 
 let liveBusy = false;
 let liveAccount = user?.id ?? null;
