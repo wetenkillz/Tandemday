@@ -29,9 +29,9 @@ and acknowledge the
 <a href="privacy.html" target="_blank" rel="noopener">Privacy Policy</a>.
 </label><div id="captchaWidget"></div><p id="captchaStatus" role="status">Loading security verification…</p><button type="button" id="captchaRetry" class="soft" hidden>Retry verification</button><div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:8px"><button class="primary" type="submit" value="login">Sign in</button><button class="primary" type="submit" value="signup">Create account</button><button class="primary" type="button" id="forgotPassword">Forgot password?</button></div></form><div id="cloudpanel" hidden><button id="logout" class="primary">Sign out</button> <button id="reloadcloud" class="primary">Refresh lists</button><h3>Cloud tasks</h3><form id="ctform"><input class="field" id="ctinput" maxlength="300" required placeholder="New task" aria-label="New cloud task"><button class="primary">Add</button></form><div id="ctlist"></div><h3>Cloud groceries</h3><form id="cgform"><input class="field" id="cginput" maxlength="300" required placeholder="New grocery item" aria-label="New cloud grocery item"><button class="primary">Add</button></form><div id="cglist"></div>
 <div id="deletionArea" hidden>
-  <h3>Account deletion test</h3>
-  <p class="sub">For a disposable test account only. Do not use your regular account.</p>
-  <button id="openDeletion" type="button" class="danger">Delete account (test)</button>
+  <h3>Account deletion</h3>
+<p class="sub">Permanently delete your cloud account and associated data.</p>
+<button id="openDeletion" type="button" class="danger">Delete account</button>
   <form id="deletionForm" hidden>
     <p>Permanently delete this cloud account, its cloud lists, saved AI memories and recent AI history. Device-only planner data stays on this device. This cannot be undone.</p>
     <p id="deletionIdentity"></p>
@@ -41,7 +41,7 @@ and acknowledge the
     <p id="deletionStatus" role="status" aria-live="polite"></p>
     <div style="display:flex;gap:8px;flex-wrap:wrap">
       <button id="deletionRetry" type="button" class="soft" hidden>Retry verification</button>
-      <button id="confirmDeletion" type="submit" class="danger" disabled>Permanently delete test account</button>
+      <button id="confirmDeletion" type="submit" class="danger" disabled>Permanently delete account</button>
       <button id="cancelDeletion" type="button" class="soft">Cancel</button>
     </div>
   </form>
@@ -225,8 +225,7 @@ function requireCaptcha(){
 el('captchaRetry').onclick=()=>{if(!busy)resetCaptcha();};
 
 // Temporary test UI, not an authorization boundary. The backend enforces the test-user ID and kill switch.
-const deletionTestMode=location.origin==='https://tandemday.wetenkillz.workers.dev' &&
-  new URLSearchParams(location.search).get('deletion-test')==='1';
+const deletionTestMode=location.origin==='https://tandemday.wetenkillz.workers.dev';
 let deletionWidget=null, deletionToken='', deletionGeneration=0, deletionTimer=null;
 let deletionAccount=null, deletionBusy=false;
 const deletionMessage=m=>{el('deletionStatus').textContent=m;};
@@ -321,7 +320,7 @@ el('deletionForm').onsubmit=async ev=>{
     deletionToken='';
     deletionButtons();return;
   }
-  if(!window.confirm('Permanently delete the displayed test account? This cannot be undone.'))return;
+  if(!window.confirm('Permanently delete the displayed account? This cannot be undone.'))return;
   const account=deletionAccount, e=epoch;
   const payload=JSON.stringify({confirmation:'DELETE MY ACCOUNT',password:el('deletionPassword').value,captchaToken:deletionToken});
   el('deletionPassword').value='';
@@ -331,9 +330,9 @@ el('deletionForm').onsubmit=async ev=>{
   el('logout').disabled=true;
   el('reloadcloud').disabled=true;
   deletionButtons();
-  deletionMessage('Deleting test account…');
+  deletionMessage('Deleting account…');
   let success=false;
-  let retryMessage='Unable to confirm deletion. Check whether the test account still exists before retrying.';
+  let retryMessage='Unable to confirm deletion. Check whether the account still exists before retrying.';
   try{
     const {data,error}=await db.auth.getSession();
     if(error||!data.session||data.session.user.id!==account||e!==epoch)throw new Error('Session changed');
@@ -346,16 +345,16 @@ el('deletionForm').onsubmit=async ev=>{
       if(response.status===400)retryMessage='Confirmation or security verification failed. Try again with a fresh verification.';
       else if(response.status===401)retryMessage='Password or security verification failed, or sign-in expired.';
       else if(response.status===403)retryMessage='Deletion is not available for this account.';
-      else if(response.status===409)retryMessage='Account busy or deletion pending. Check the test account before retrying.';
-      else if(response.status===503)retryMessage='Deletion unavailable or incomplete. Check the test account before retrying.';
+      else if(response.status===409)retryMessage='Account busy or deletion pending. Check the account before retrying.';
+else if(response.status===503)retryMessage='Deletion unavailable or incomplete. Please contact support before retrying.';
       return;
     }
     success=true;
     if(e===epoch&&user?.id===account){
       try{await db.auth.signOut({scope:'local'});}catch{}
       if(user?.id===account){session(null);updateLive(null);}
-      if(!user)status('Test account deleted. Signed out.');
-    }else if(!user)status('Test account deleted. Signed out.');
+      if(!user)status('Account deleted. Signed out.');
+}else if(!user)status('Account deleted. Signed out.');
   }catch{
     // Do not assume a network failure means nothing was deleted.
   }finally{
