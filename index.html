@@ -420,9 +420,9 @@ db.auth.onAuthStateChange((event,s)=>session(s));const {data,error}=await db.aut
 const liveAI = document.createElement('div');
 liveAI.className = 'ai';
 liveAI.innerHTML = `
-  <h2>TandemDay Live AI</h2>
-  <p class="sub">Sign in to use your AI assistant.
-  Limited to 10 messages per day.</p>
+  <h2>TandemDay AI</h2>
+<p class="sub">Your personal AI assistant for daily planning, meals, grocery lists and everyday tasks.
+Free beta: 10 messages per day. Sign in to get started.</p>
   <p class="notice">Messages are processed and stored in the cloud. Use fictional information during testing.</p>
   <div id="liveChat" class="chatlog" aria-live="polite"></div>
   <form id="liveForm" class="chatform">
